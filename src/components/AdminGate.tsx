@@ -26,6 +26,30 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  if (status === 'backend_unavailable') {
+    return (
+      <div className="max-w-lg mx-auto py-14 md:py-20">
+        <div className="bg-[#141418] border border-white/10 rounded-3xl p-8 md:p-10 shadow-2xl">
+          <div className="flex items-center justify-between mb-6">
+            <span className="text-xs font-mono text-[#F97316]">Serveur requis</span>
+            <div className="w-10 h-10 rounded-full bg-[#0B0B0D] border border-white/10 flex items-center justify-center text-[#F97316]">
+              <Lock className="w-4 h-4" />
+            </div>
+          </div>
+          <h1 className="font-futuristic text-2xl uppercase text-[#F4F4F2] mb-3">
+            Authentification indisponible
+          </h1>
+          <p className="text-sm text-[#F4F4F2]/70 leading-relaxed mb-4">
+            L&apos;espace administrateur vérifie vos identifiants côté serveur pour garantir la sécurité. Sur un hébergement statique comme GitHub Pages, le serveur d&apos;authentification n&apos;est pas actif par défaut.
+          </p>
+          <p className="text-xs font-mono text-[#F4F4F2]/55 leading-relaxed">
+            Pour activer l&apos;admin à distance, déployez le serveur Node (server.ts) avec ALLOWED_ORIGIN=https://jeancy.github.io puis définissez la variable VITE_API_BASE_URL lors du build GitHub Actions.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const isSetup = status === 'needs_setup';
 
   const handleSubmit = async (e: React.FormEvent) => {

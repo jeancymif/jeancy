@@ -100,6 +100,7 @@ const AnimatedRoutes = () => {
 
 export default function App() {
   const settings = useSiteSettings();
+  const routerBase = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
 
   useEffect(() => {
     if (settings.siteName) {
@@ -109,7 +110,7 @@ export default function App() {
 
   return (
     <AdminAuthProvider>
-      <Router>
+      <Router basename={routerBase}>
         <ScrollToTop />
         {/* Sculpted Architectural Chalk Outer Frame */}
         <div className="min-h-screen bg-[#F4F4F2] md:p-3 selection:bg-[#F97316] selection:text-white">

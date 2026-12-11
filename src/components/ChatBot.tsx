@@ -3,7 +3,13 @@ import { MessageCircle, X, Send, User, Bot, Loader2 } from 'lucide-react';
 import { GoogleGenAI } from '@google/genai';
 import Markdown from 'markdown-to-jsx';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+function getAiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 interface Message {
   id: string;
@@ -60,6 +66,20 @@ export function ChatBot() {
     setIsLoading(true);
 
     try {
+      const ai = getAiClient();
+      if (!ai) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            role: 'model',
+            content:
+              "L'assistant IA n'est pas configuré sur cet hébergement statique. Utilisez la page Contact pour échanger directement avec Jeancy Mifundu.",
+          },
+        ]);
+        return;
+      }
+
       const historyContent = messages
         .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
         .join('\n');

@@ -1,7 +1,40 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
-export type AdminAuthStatus = 'loading' | 'needs_setup' | 'unauthenticated' | 'authenticated';
+export type AdminAuthStatus =
+  | 'loading'
+  | 'needs_setup'
+  | 'unauthenticated'
+  | 'authenticated'
+  | 'backend_unavailable';
 export type AdminCredentialMode = 'env' | 'claimed' | 'setup_required';
+
+function resolveApiBaseUrl(): string {
+  const raw = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
+async function parseJsonSafe(res: Response): Promise<Record<string, any> | null> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) return null;
+  try {
+    return (await res.json()) as Record<string, any>;
+  } catch {
+    return null;
+  }
+}
 
 interface AdminSessionState {
   token: string;
@@ -33,12 +66,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/status', { cache: 'no-store' });
-      if (!res.ok) {
-        setStatus(session ? 'authenticated' : 'unauthenticated');
+      const res = await fetch(apiUrl('/api/admin/status'), { cache: 'no-store' });
+      const data = await parseJsonSafe(res);
+      if (!res.ok || !data || typeof data.configured !== 'boolean') {
+        setStatus(session ? 'authenticated' : 'backend_unavailable');
         return;
       }
-      const data = await res.json();
       const nextMode = data.mode as AdminCredentialMode;
       setMode(nextMode);
 
@@ -49,12 +82,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (session) {
-        const verifyRes = await fetch('/api/admin/session', {
+        const verifyRes = await fetch(apiUrl('/api/admin/session'), {
           headers: { Authorization: `Bearer ${session.token}` },
           cache: 'no-store',
         });
-        if (verifyRes.ok) {
-          const verified = await verifyRes.json();
+        const verified = await parseJsonSafe(verifyRes);
+        if (verifyRes.ok && verified) {
           setSession({
             token: session.token,
             username: verified.username,
@@ -69,7 +102,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
       setStatus('unauthenticated');
     } catch {
-      setStatus(session ? 'authenticated' : 'unauthenticated');
+      setStatus(session ? 'authenticated' : 'backend_unavailable');
     }
   }, [session]);
 
@@ -95,15 +128,15 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
   const setupAdmin = async (username: string, password: string) => {
     try {
-      const res = await fetch('/api/admin/setup', {
+      const res = await fetch(apiUrl('/api/admin/setup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const data = await parseJsonSafe(res);
+      if (!res.ok || !data) {
         await refreshStatus();
-        return { ok: false, error: data.error || 'Configuration impossible.' };
+        return { ok: false, error: data?.error || 'Configuration impossible.' };
       }
       setMode(data.mode);
       setSession({
@@ -121,14 +154,14 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (username: string, password: string) => {
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await fetch(apiUrl('/api/admin/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Identifiants invalides.' };
+      const data = await parseJsonSafe(res);
+      if (!res.ok || !data) {
+        return { ok: false, error: data?.error || 'Identifiants invalides.' };
       }
       setMode(data.mode);
       setSession({
@@ -149,7 +182,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: 'Session expirée.' };
     }
     try {
-      const res = await fetch('/api/admin/change-password', {
+      const res = await fetch(apiUrl('/api/admin/change-password'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -157,9 +190,9 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Modification impossible.' };
+      const data = await parseJsonSafe(res);
+      if (!res.ok || !data) {
+        return { ok: false, error: data?.error || 'Modification impossible.' };
       }
       setSession({
         token: data.token,
@@ -176,7 +209,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     if (session?.token) {
       try {
-        await fetch('/api/admin/logout', {
+        await fetch(apiUrl('/api/admin/logout'), {
           method: 'POST',
           headers: { Authorization: `Bearer ${session.token}` },
         });
