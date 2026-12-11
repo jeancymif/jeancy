@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "Card": {
+      "title": "Card",
+      "description": "Portfolio project card displayed on discipline pages",
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "string",
+          "enum": ["architecture", "dev", "stylisme", "graphisme"],
+          "description": "Target discipline page"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Project title"
+        },
+        "year": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Completion year"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Project category"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1048576,
+          "description": "Image URL or compressed base64 data URI"
+        },
+        "imageName": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Original uploaded filename"
+        }
+      },
+      "required": ["page", "title", "year", "category", "imageUrl"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Localized editorial quote per page",
+      "type": "object",
+      "properties": {
+        "fr": { "type": "string", "maxLength": 1000 },
+        "en": { "type": "string", "maxLength": 1000 },
+        "pt": { "type": "string", "maxLength": 1000 },
+        "es": { "type": "string", "maxLength": 1000 },
+        "zh": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global site name and logo configuration",
+      "type": "object",
+      "properties": {
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 1048576
+        }
+      }
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin profile keyed by Firebase UID",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 255
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/Card" },
+      "description": "Portfolio project cards readable publicly and writable only by verified admins"
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/Quote" },
+      "description": "Localized page quotes readable publicly and writable only by verified admins"
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site settings document (general) readable publicly and writable only by verified admins"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin directory readable only by admins and immutable from clients"
+    }
+  }
+}

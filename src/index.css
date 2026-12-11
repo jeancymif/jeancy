@@ -1,0 +1,127 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Syne", sans-serif;
+  --font-futuristic: "Michroma", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #0B0B0D;
+  --color-surface: #141418;
+  --color-surface-elevated: #1B1B21;
+  --color-chalk: #F4F4F2;
+  --color-brand-primary: #F4F4F2;
+  --color-brand-secondary: rgba(244, 244, 242, 0.64);
+  --color-brand-accent: #F97316;
+  --color-brand-accent-2: #EA580C;
+}
+
+@layer base {
+  html {
+    background-color: #F4F4F2;
+    color: #F4F4F2;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-[#0B0B0D] text-[#F4F4F2] antialiased selection:bg-[#F97316] selection:text-white overflow-x-hidden font-sans;
+    font-feature-settings: "ss01", "cv01";
+  }
+
+  /* Subtle precision architectural grid */
+  body::before {
+    content: "";
+    @apply fixed inset-0 z-0 pointer-events-none opacity-25;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 72px 72px;
+    mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tight text-[#F4F4F2];
+    text-wrap: balance;
+  }
+}
+
+.font-futuristic {
+  font-family: var(--font-futuristic);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sculpted architectural surfaces */
+.obsidian-card {
+  @apply bg-[#141418] border border-white/10 rounded-2xl;
+}
+
+.chalk-surface {
+  @apply bg-[#F4F4F2] text-[#0B0B0D];
+}
+
+.btn-chalk {
+  @apply bg-[#F4F4F2] text-[#0B0B0D] hover:bg-white transition-all duration-200 font-semibold;
+}
+
+.btn-amber {
+  @apply bg-[#F97316] text-white hover:bg-[#FB923C] transition-all duration-200 font-semibold shadow-[0_8px_24px_rgba(249,115,22,0.25)];
+}
+
+/* Preserved utility name mapped to the new cohesive accent */
+.btn-blue-gradient {
+  @apply bg-[#F97316] text-white hover:bg-[#FB923C] transition-all duration-200 font-semibold shadow-[0_6px_20px_rgba(249,115,22,0.25)];
+}
+
+.glass {
+  @apply bg-[#141418]/90 backdrop-blur-md border border-white/10;
+}
+
+.text-gradient {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-[#F4F4F2] via-[#F4F4F2] to-[#F97316];
+}
+
+.text-outline {
+  -webkit-text-stroke: 1px rgba(244, 244, 242, 0.55);
+  color: transparent;
+}
+
+.markdown-body {
+  @apply text-base whitespace-pre-wrap leading-relaxed;
+}
+.markdown-body p {
+  @apply mb-4;
+}
+.markdown-body p:last-child {
+  @apply mb-0;
+}
+.markdown-body a {
+  @apply text-[#F97316] hover:text-[#FB923C] underline underline-offset-4;
+}
+.markdown-body strong {
+  @apply font-semibold text-white;
+}
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 {
+  @apply font-display text-white mt-6 mb-3;
+}
+.markdown-body ul {
+  @apply list-disc pl-5 space-y-2 mb-4;
+}
+.markdown-body ol {
+  @apply list-decimal pl-5 space-y-2 mb-4;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(244, 244, 242, 0.16);
+  border-radius: 9999px;
+}

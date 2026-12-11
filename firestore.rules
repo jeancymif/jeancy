@@ -1,0 +1,123 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'jeancy.mifundu@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCard(data) {
+      return data.keys().hasAll(['page', 'title', 'year', 'category', 'imageUrl']) &&
+        data.keys().hasOnly(['page', 'title', 'year', 'category', 'imageUrl', 'imageName']) &&
+        data.page is string &&
+        data.page in ['architecture', 'dev', 'stylisme', 'graphisme'] &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 160 &&
+        data.year is string &&
+        data.year.size() >= 1 &&
+        data.year.size() <= 32 &&
+        data.category is string &&
+        data.category.size() >= 1 &&
+        data.category.size() <= 120 &&
+        data.imageUrl is string &&
+        data.imageUrl.size() >= 1 &&
+        data.imageUrl.size() <= 1048576 &&
+        (!('imageName' in data) || (data.imageName is string && data.imageName.size() <= 255));
+    }
+
+    function isValidQuote(data) {
+      return data.keys().hasOnly(['fr', 'en', 'pt', 'es', 'zh']) &&
+        (!('fr' in data) || (data.fr is string && data.fr.size() <= 1000)) &&
+        (!('en' in data) || (data.en is string && data.en.size() <= 1000)) &&
+        (!('pt' in data) || (data.pt is string && data.pt.size() <= 1000)) &&
+        (!('es' in data) || (data.es is string && data.es.size() <= 1000)) &&
+        (!('zh' in data) || (data.zh is string && data.zh.size() <= 1000));
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasOnly(['siteName', 'logoUrl']) &&
+        (!('siteName' in data) || (data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 120)) &&
+        (!('logoUrl' in data) || data.logoUrl == null || (data.logoUrl is string && data.logoUrl.size() <= 1048576));
+    }
+
+    match /cards/{cardId} {
+      allow get: if isValidId(cardId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(cardId) && isValidCard(incoming());
+      allow update: if isAdmin() &&
+        isValidId(cardId) &&
+        isValidCard(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['page', 'title', 'year', 'category', 'imageUrl', 'imageName']);
+      allow delete: if isAdmin() && isValidId(cardId);
+    }
+
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId);
+      allow list: if true;
+      allow create: if isAdmin() &&
+        isValidId(quoteId) &&
+        quoteId in ['home', 'architecture', 'dev', 'stylisme', 'graphisme', 'about', 'contact', 'services'] &&
+        isValidQuote(incoming());
+      allow update: if isAdmin() &&
+        isValidId(quoteId) &&
+        quoteId in ['home', 'architecture', 'dev', 'stylisme', 'graphisme', 'about', 'contact', 'services'] &&
+        isValidQuote(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fr', 'en', 'pt', 'es', 'zh']);
+      allow delete: if isAdmin() && isValidId(quoteId);
+    }
+
+    match /settings/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidId(docId) &&
+        docId == 'general' &&
+        isValidSettings(incoming());
+      allow update: if isAdmin() &&
+        isValidId(docId) &&
+        docId == 'general' &&
+        isValidSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'logoUrl']);
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isAdmin() && isValidId(adminId);
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /contest_state/{docId} {
+      allow read, write: if false;
+    }
+  }
+}
