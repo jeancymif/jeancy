@@ -43,7 +43,7 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
             L&apos;espace administrateur vérifie vos identifiants côté serveur pour garantir la sécurité. Sur un hébergement statique comme GitHub Pages, le serveur d&apos;authentification n&apos;est pas actif par défaut.
           </p>
           <p className="text-xs font-mono text-[#F4F4F2]/55 leading-relaxed">
-            Pour activer l&apos;admin à distance, déployez le serveur Node (server.ts) avec ALLOWED_ORIGIN=https://jeancy.github.io puis définissez la variable VITE_API_BASE_URL lors du build GitHub Actions.
+            Pour activer l&apos;admin à distance, déployez le serveur Node (server.ts) avec ALLOWED_ORIGIN=https://jeancymif.github.io puis définissez la variable VITE_API_BASE_URL lors du build GitHub Actions.
           </p>
         </div>
       </div>
