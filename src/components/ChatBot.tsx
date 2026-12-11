@@ -1,15 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MessageCircle, X, Send, User, Bot, Loader2 } from 'lucide-react';
-import { GoogleGenAI } from '@google/genai';
 import Markdown from 'markdown-to-jsx';
-
-function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  return new GoogleGenAI({ apiKey });
-}
+import { apiUrl, parseJsonSafe } from '../lib/api';
 
 interface Message {
   id: string;
@@ -66,39 +58,47 @@ export function ChatBot() {
     setIsLoading(true);
 
     try {
-      const ai = getAiClient();
-      if (!ai) {
+      const response = await fetch(apiUrl('/api/gemini/chat'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: userMessage,
+          history: messages.map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      const data = await parseJsonSafe(response);
+      if (!data) {
         setMessages((prev) => [
           ...prev,
           {
             id: Date.now().toString(),
             role: 'model',
             content:
-              "L'assistant IA n'est pas configuré sur cet hébergement statique. Utilisez la page Contact pour échanger directement avec Jeancy Mifundu.",
+              "L'assistant IA nécessite un serveur backend actif. Utilisez la page Contact pour échanger directement avec Jeancy Mifundu.",
           },
         ]);
         return;
       }
 
-      const historyContent = messages
-        .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
-        .join('\n');
+      if (!response.ok) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            role: 'model',
+            content:
+              typeof data.error === 'string' && data.error
+                ? data.error
+                : 'Désolé, je rencontre des difficultés pour répondre. Veuillez réessayer plus tard.',
+          },
+        ]);
+        return;
+      }
 
-      const prompt = `Tu es l'assistant virtuel de Jeancy Mifundu, un créateur multidisciplinaire (Architecture, Développement Web, Graphisme, Stylisme). 
-Réponds de manière professionnelle, créative et concise. Si tu ne connais pas la réponse, invite l'utilisateur à contacter Jeancy via la page Contact.
-
-Historique de la conversation:
-${historyContent}
-
-User: ${userMessage}
-Assistant:`;
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.1-pro-preview',
-        contents: prompt,
-      });
-
-      const reply = response.text || 'Désolé, je rencontre des difficultés pour répondre. Veuillez réessayer plus tard.';
+      const reply =
+        (typeof data.text === 'string' && data.text.trim()) ||
+        'Désolé, je rencontre des difficultés pour répondre. Veuillez réessayer plus tard.';
       setMessages((prev) => [...prev, { id: Date.now().toString(), role: 'model', content: reply }]);
     } catch (error) {
       console.error('Chat error:', error);

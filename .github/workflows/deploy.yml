@@ -35,7 +35,6 @@ jobs:
       - name: Build for GitHub Pages (/jeancy/)
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: npm run build:gh-pages
 
       - name: Configure SPA fallback and disable Jekyll

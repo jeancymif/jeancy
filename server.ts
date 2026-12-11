@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
+import { GoogleGenAI } from '@google/genai';
 
 const scryptAsync = promisify(crypto.scrypt);
 const __filename = fileURLToPath(import.meta.url);
@@ -52,6 +53,44 @@ interface AuthenticatedRequest extends Request {
 
 const revokedTokens = new Map<string, number>();
 const loginAttempts = new Map<string, RateLimitEntry>();
+const chatAttempts = new Map<string, { count: number; resetAt: number }>();
+
+const CHAT_RATE_WINDOW_MS = 60 * 1000; // 1 minute
+const MAX_CHAT_REQUESTS_PER_WINDOW = 20;
+
+let cachedGeminiClient: GoogleGenAI | null = null;
+
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  if (!cachedGeminiClient) {
+    cachedGeminiClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    });
+  }
+  return cachedGeminiClient;
+}
+
+function checkChatRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = chatAttempts.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    chatAttempts.set(ip, { count: 1, resetAt: now + CHAT_RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= MAX_CHAT_REQUESTS_PER_WINDOW) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
 
 function pruneMaps() {
   const now = Date.now();
@@ -61,6 +100,11 @@ function pruneMaps() {
   for (const [ip, entry] of loginAttempts.entries()) {
     if (entry.resetAt <= now && entry.lockedUntil <= now) {
       loginAttempts.delete(ip);
+    }
+  }
+  for (const [ip, entry] of chatAttempts.entries()) {
+    if (entry.resetAt <= now) {
+      chatAttempts.delete(ip);
     }
   }
 }
@@ -294,7 +338,99 @@ async function startServer() {
     next();
   });
 
-  app.use('/api', express.json({ limit: '16kb' }));
+  app.use('/api', express.json({ limit: '64kb' }));
+
+  app.post('/api/gemini/chat', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = getClientIp(req);
+    if (!checkChatRateLimit(ip)) {
+      res.status(429).json({
+        error: 'Trop de messages envoyés en peu de temps. Veuillez patienter un instant.',
+      });
+      return;
+    }
+
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!rawMessage || rawMessage.length > 2000) {
+      res.status(400).json({
+        error: 'Veuillez saisir un message valide (entre 1 et 2000 caractères).',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          "L'assistant IA n'est pas disponible actuellement. Vérifiez la configuration dans Settings > Secrets.",
+      });
+      return;
+    }
+
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-24) : [];
+    const historyContent = rawHistory
+      .filter(
+        (item: any) =>
+          item &&
+          (item.role === 'user' || item.role === 'model') &&
+          typeof item.content === 'string' &&
+          item.content.trim().length > 0
+      )
+      .map((item: { role: 'user' | 'model'; content: string }) => {
+        const label = item.role === 'user' ? 'User' : 'Assistant';
+        return `${label}: ${item.content.trim().slice(0, 2000)}`;
+      })
+      .join('\n');
+
+    const prompt = `Tu es l'assistant virtuel de Jeancy Mifundu, un créateur multidisciplinaire (Architecture, Développement Web, Graphisme, Stylisme). 
+Réponds de manière professionnelle, créative et concise. Si tu ne connais pas la réponse, invite l'utilisateur à contacter Jeancy via la page Contact.
+
+Historique de la conversation:
+${historyContent}
+
+User: ${rawMessage}
+Assistant:`;
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.1-pro-preview',
+        contents: prompt,
+      });
+
+      const reply = response.text?.trim();
+      if (!reply) {
+        res.status(502).json({
+          error: 'Désolé, je rencontre des difficultés pour répondre. Veuillez réessayer plus tard.',
+        });
+        return;
+      }
+
+      res.json({ text: reply });
+    } catch (error: any) {
+      const statusCode =
+        typeof error?.status === 'number' && error.status >= 400 && error.status < 600
+          ? error.status
+          : 502;
+      console.error('Gemini API error:', error?.message || error);
+
+      if (statusCode === 429) {
+        res.status(429).json({
+          error: 'Le service IA est momentanément saturé. Veuillez réessayer dans quelques instants.',
+        });
+        return;
+      }
+      if (statusCode === 400 || statusCode === 403) {
+        res.status(statusCode).json({
+          error: 'Impossible de contacter le service IA. Vérifiez la clé API dans Settings > Secrets.',
+        });
+        return;
+      }
+
+      res.status(502).json({
+        error: "Désolé, j'ai rencontré une erreur de connexion. Pouvez-vous répéter ?",
+      });
+    }
+  });
 
   app.get('/api/admin/status', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');

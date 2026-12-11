@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { apiUrl, parseJsonSafe } from '../lib/api';
 
 export type AdminAuthStatus =
   | 'loading'
@@ -7,34 +8,6 @@ export type AdminAuthStatus =
   | 'authenticated'
   | 'backend_unavailable';
 export type AdminCredentialMode = 'env' | 'claimed' | 'setup_required';
-
-function resolveApiBaseUrl(): string {
-  const raw = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
-  if (!raw) return '';
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
-    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
-  } catch {
-    return '';
-  }
-}
-
-const API_BASE_URL = resolveApiBaseUrl();
-
-function apiUrl(path: string): string {
-  return `${API_BASE_URL}${path}`;
-}
-
-async function parseJsonSafe(res: Response): Promise<Record<string, any> | null> {
-  const contentType = res.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) return null;
-  try {
-    return (await res.json()) as Record<string, any>;
-  } catch {
-    return null;
-  }
-}
 
 interface AdminSessionState {
   token: string;
